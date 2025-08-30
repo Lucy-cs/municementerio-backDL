@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: Cementerio API - Auth
+  version: "1.0.0"
+servers:
+  - url: http://localhost:4000/api/v1
+
+tags:
+  - name: Autenticación
+    description: JWT con access (15m) y refresh (7d)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+    LoginRequest:
+      type: object
+      required: [correo, password]
+      properties:
+        correo: { type: string, example: "admin@demo.com" }
+        password: { type: string, example: "TuPassword123*" }
+    TokenPair:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    LogoutRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    MeResponse:
+      type: object
+      properties:
+        user_id: { type: integer }
+        nombre:  { type: string }
+        email:   { type: string, format: email }
+        rol:     { type: string }
+        activo:  { type: integer }
+        creado_en: { type: string, format: date-time }
+
+security:
+  - bearerAuth: []   # por defecto todo requiere JWT
+
+paths:
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Inicio de sesión
+      description: Devuelve accessToken (15m) y refreshToken (7d)
+      security: []  # anula seguridad global
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        "401":
+          description: Credenciales inválidas
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /auth/refresh:
+    post:
+      tags: [Autenticación]
+      summary: Renueva el access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+        "401":
+          description: Refresh inválido/expirado
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Revoca el refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LogoutRequest' }
+      responses:
+        "200":
+          description: Sesión terminada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Sesión terminada" }
+
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      summary: Perfil del usuario autenticado
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeResponse' }
+        "401":
+          description: Token inválido
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
